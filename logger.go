@@ -12,7 +12,7 @@ import (
 type logLevel uint8
 type divideLevel string
 
-// 日志显示级别
+// 日志显示级别 logLevel
 const (
 	Debug logLevel = iota
 	Info
@@ -20,7 +20,7 @@ const (
 	Error
 )
 
-// 文件划分时间周期
+// 文件划分时间周期 divideLevel
 const (
 	Year   divideLevel = "2006"
 	Month  divideLevel = "2006-01"
@@ -32,15 +32,22 @@ const (
 
 const fileSuffix = ".log"
 
+type Logger interface{
+	Debug(format string, a ...any)
+	Info(format string, a ...any)
+	Warning(format string, a ...any)
+	Error(format string, a ...any)
+}
+
 type FileLogger struct {
 	dirPath   string      // 文件所在目录
 	fileName  string      // 文件名  2006010215.log
-	showLevel logLevel       // 日志显示级别
+	showLevel logLevel    // 日志显示级别
 	timeLevel divideLevel // 时间划分级别
 }
 
-type ConsoleLoger struct {
-	stdPipe *os.File
+type ConsoleLogger struct {
+	showLevel logLevel // 日志显示级别
 }
 
 func isDir(path string) bool {
@@ -55,56 +62,94 @@ func isDir(path string) bool {
 //
 //	dirPath:日志存放目录  showLevel:日志展示级别  timelevel:文件划分周期
 //	 低于showLevel等级的日志不会显示
-func NewFileLogger(dirPath string, showLevel logLevel, timeLevel divideLevel) FileLogger {
+func NewFileLogger(dirPath string, lv logLevel, dv divideLevel) FileLogger {
 	if !isDir(dirPath) {
 		panic("不是一个合法的路径")
 	}
-	fileName := time.Now().Format(string(timeLevel)) + fileSuffix
-	return FileLogger{dirPath, fileName, showLevel, timeLevel}
+	fileName := time.Now().Format(string(dv)) + fileSuffix
+	return FileLogger{dirPath, fileName, lv, dv}
 }
 
-func writeLog(l FileLogger, level, format string, a ...any) {
-	nt := time.Now().Format(string(l.timeLevel)) //获取当前时间
-	ft, _ := strings.CutSuffix(l.fileName, fileSuffix)
+func NewConsoleLogger(lv logLevel) ConsoleLogger {
+	return ConsoleLogger{lv}
+}
+
+func (fl *FileLogger) writeLog(level string, format string, a ...any) {
+	nt := time.Now().Format(string(fl.timeLevel)) //获取当前时间
+	ft, _ := strings.CutSuffix(fl.fileName, fileSuffix)
 	if nt != ft { //修改文件属性
-		l.fileName = nt + fileSuffix
+		fl.fileName = nt + fileSuffix
 	}
-	filePath := filepath.Join(l.dirPath, l.fileName) //打开文件
-	f, err := os.OpenFile(filePath, os.O_CREATE|os.O_APPEND, 0644)
+	filePath := filepath.Join(fl.dirPath, fl.fileName) //打开文件
+	fp, err := os.OpenFile(filePath, os.O_CREATE|os.O_APPEND, 0644)
 	if err != nil {
 		panic(err.Error())
 	}
-	defer f.Close()
+	defer fp.Close()
 
 	info := fmt.Sprintf(format, a...) //写入信息
 	time := time.Now().Format("2006-01-02 15:04:05")
-	f.WriteString(fmt.Sprintf("[%s][%s]:\t%s", time, level, info+"\n"))
+	fp.WriteString(fmt.Sprintf("[%s][%s]:\t%s", time, level, info+"\n"))
 }
 
-func (l FileLogger) Debug(format string, a ...any) {
-	if l.showLevel > Debug { //仅显示showLevel以上的日志等级
-		return
-	}
-	writeLog(l, "Debug", format, a...)
+func (cl ConsoleLogger) writeLog(level string, format string, a ...any) {
+	info := fmt.Sprintf(format, a...)
+	time := time.Now().Format("2006-01-02 15:04:05")
+	fmt.Printf("[%s][%s]:\t%s", time, level, info+"\n")
 }
 
-func (l FileLogger) Info(format string, a ...any) {
-	if l.showLevel > Info {
+func (fl FileLogger) Debug(format string, a ...any) {
+	if fl.showLevel > Debug { //仅显示showLevel以上的日志等级
 		return
 	}
-	writeLog(l, "Info", format, a...)
+	fl.writeLog("Debug", format, a...)
 }
 
-func (l FileLogger) Warning(format string, a ...any) {
-	if l.showLevel > Warning {
+func (fl FileLogger) Info(format string, a ...any) {
+	if fl.showLevel > Info {
 		return
 	}
-	writeLog(l, "Warning", format, a...)
+	fl.writeLog("Info", format, a...)
 }
 
-func (l FileLogger) Error(format string, a ...any) {
-	if l.showLevel > Error {
+func (fl FileLogger) Warning(format string, a ...any) {
+	if fl.showLevel > Warning {
 		return
 	}
-	writeLog(l, "Error", format, a...)
+	fl.writeLog("Warning", format, a...)
+}
+
+func (fl FileLogger) Error(format string, a ...any) {
+	if fl.showLevel > Error {
+		return
+	}
+	fl.writeLog("Error", format, a...)
+}
+
+func (cl ConsoleLogger) Debug(format string, a ...any) {
+	if cl.showLevel > Debug { //仅显示showLevel以上的日志等级
+		return
+	}
+	cl.writeLog("Debug", format, a...)
+}
+
+func (cl ConsoleLogger) Info(format string, a ...any) {
+	if cl.showLevel > Info {
+		return
+	}
+	cl.writeLog("Info", format, a...)
+}
+
+func (cl ConsoleLogger) Warning(format string, a ...any) {
+	if cl.showLevel > Warning {
+		return
+	}
+	cl.writeLog("Warning", format, a...)
+}
+
+func (cl ConsoleLogger) Error(format string, a ...any) {
+	if cl.showLevel > Error {
+		return
+	}
+	cl.writeLog("Error", format, a...)
 }
