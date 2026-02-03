@@ -81,7 +81,7 @@ func NewConsoleLogger(lv logLevel) ConsoleLogger {
 	return ConsoleLogger{lv}
 }
 
-func (fl *FileLogger) writeLog(level string, format string, a ...any) {
+func (fl *FileLogger) writeLog(level string, info *string) {
 	// 获取文件各项信息
 	fileStat, err := fl.fileObj.Stat()
 	if err != nil {
@@ -104,43 +104,45 @@ func (fl *FileLogger) writeLog(level string, format string, a ...any) {
 	}
 
 	//写入文件
-	info := fmt.Sprintf(format, a...) //写入信息
 	time := time.Now().Format("2006-01-02 15:04:05")
-	fl.fileObj.WriteString(fmt.Sprintf("[%s][%s]:\t%s", time, level, info+"\n"))
+	fl.fileObj.WriteString(fmt.Sprintf("[%s][%s]:\t%s", time, level, *info+"\n"))
 }
 
-func (cl ConsoleLogger) writeLog(level string, format string, a ...any) {
-	info := fmt.Sprintf(format, a...)
+func (cl ConsoleLogger) writeLog(level string, info *string) {
 	time := time.Now().Format("2006-01-02 15:04:05")
-	fmt.Printf("[%s][%s]:\t%s", time, level, info+"\n")
+	fmt.Printf("[%s][%s]:\t%s", time, level, *info+"\n")
 }
 
 func (fl *FileLogger) Debug(format string, a ...any) {
 	if fl.showLevel > Debug { //仅显示showLevel以上的日志等级
 		return
 	}
-	fl.writeLog("Debug", format, a...)
+	info := fmt.Sprintf(format,a...)
+	fl.writeLog("Debug", &info)
 }
 
 func (fl *FileLogger) Info(format string, a ...any) {
 	if fl.showLevel > Info {
 		return
 	}
-	fl.writeLog("Info", format, a...)
+	info := fmt.Sprintf(format,a...)
+	fl.writeLog("Info", &info)
 }
 
 func (fl *FileLogger) Warning(format string, a ...any) {
 	if fl.showLevel > Warning {
 		return
 	}
-	fl.writeLog("Warning", format, a...)
+	info := fmt.Sprintf(format,a...)
+	fl.writeLog("Warning", &info)
 }
 
 func (fl *FileLogger) Error(format string, a ...any) {
 	if fl.showLevel > Error {
 		return
 	}
-	fl.writeLog("Error", format, a...)
+	info := fmt.Sprintf(format,a...)
+	fl.writeLog("Error", &info)
 }
 
 func (fl *FileLogger) Close() {
@@ -151,28 +153,32 @@ func (cl ConsoleLogger) Debug(format string, a ...any) {
 	if cl.showLevel > Debug { //仅显示showLevel以上的日志等级
 		return
 	}
-	cl.writeLog("Debug", format, a...)
+	info := fmt.Sprintf(format,a...)
+	cl.writeLog("Debug", &info)
 }
 
 func (cl ConsoleLogger) Info(format string, a ...any) {
 	if cl.showLevel > Info {
 		return
 	}
-	cl.writeLog("Info", format, a...)
+	info := fmt.Sprintf(format,a...)
+	cl.writeLog("Info", &info)
 }
 
 func (cl ConsoleLogger) Warning(format string, a ...any) {
 	if cl.showLevel > Warning {
 		return
 	}
-	cl.writeLog("Warning", format, a...)
+	info := fmt.Sprintf(format,a...)
+	cl.writeLog("Warning", &info)
 }
 
 func (cl ConsoleLogger) Error(format string, a ...any) {
 	if cl.showLevel > Error {
 		return
 	}
-	cl.writeLog("Error", format, a...)
+	info := fmt.Sprintf(format,a...)
+	cl.writeLog("Error", &info)
 }
 
 func (cl ConsoleLogger) Close() {} // nil
