@@ -14,28 +14,30 @@ type divideLevel string
 
 // 日志显示级别 logLevel
 const (
-	Debug logLevel = iota
-	Info
-	Warning
-	Error
+	TRACE logLevel = iota
+	DEBUG
+	INFO
+	WARN
+	ERROR
 )
 
 // 文件划分时间周期 divideLevel
 const (
-	Year   divideLevel = "2006"
-	Month  divideLevel = "2006-01"
-	Day    divideLevel = "2006-01-02"
-	Hour   divideLevel = "2006-01-02-15"
-	Minute divideLevel = "2006-01-02-15-04"
-	Second divideLevel = "2006-01-02-15-04-05"
+	YEAR   divideLevel = "2006"
+	MONTH  divideLevel = "2006-01"
+	DAY    divideLevel = "2006-01-02"
+	HOUR   divideLevel = "2006-01-02-15"
+	MINUTE divideLevel = "2006-01-02-15-04"
+	SECOND divideLevel = "2006-01-02-15-04-05"
 )
 
 const fileSuffix = ".log"
 
 type Logger interface {
+	Trace(format string, a ...any)
 	Debug(format string, a ...any)
 	Info(format string, a ...any)
-	Warning(format string, a ...any)
+	Warn(format string, a ...any)
 	Error(format string, a ...any)
 	Close()
 }
@@ -113,35 +115,43 @@ func (cl ConsoleLogger) writeLog(level string, info *string) {
 	fmt.Printf("[%s][%s]:\t%s", time, level, *info+"\n")
 }
 
-func (fl *FileLogger) Debug(format string, a ...any) {
-	if fl.showLevel > Debug { //仅显示showLevel以上的日志等级
+func (fl *FileLogger) Trace(format string, a ...any) {
+	if fl.showLevel > TRACE { //仅显示showLevel以上的日志等级
 		return
 	}
-	info := fmt.Sprintf(format,a...)
+	info := fmt.Sprintf(format, a...)
+	fl.writeLog("Trace", &info)
+}
+
+func (fl *FileLogger) Debug(format string, a ...any) {
+	if fl.showLevel > DEBUG {
+		return
+	}
+	info := fmt.Sprintf(format, a...)
 	fl.writeLog("Debug", &info)
 }
 
 func (fl *FileLogger) Info(format string, a ...any) {
-	if fl.showLevel > Info {
+	if fl.showLevel > INFO {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
+	info := fmt.Sprintf(format, a...)
 	fl.writeLog("Info", &info)
 }
 
-func (fl *FileLogger) Warning(format string, a ...any) {
-	if fl.showLevel > Warning {
+func (fl *FileLogger) Warn(format string, a ...any) {
+	if fl.showLevel > WARN {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	fl.writeLog("Warning", &info)
+	info := fmt.Sprintf(format, a...)
+	fl.writeLog("Warn", &info)
 }
 
 func (fl *FileLogger) Error(format string, a ...any) {
-	if fl.showLevel > Error {
+	if fl.showLevel > ERROR {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
+	info := fmt.Sprintf(format, a...)
 	fl.writeLog("Error", &info)
 }
 
@@ -149,35 +159,43 @@ func (fl *FileLogger) Close() {
 	fl.fileObj.Close()
 }
 
-func (cl ConsoleLogger) Debug(format string, a ...any) {
-	if cl.showLevel > Debug { //仅显示showLevel以上的日志等级
+func (cl ConsoleLogger) Trace(format string, a ...any) {
+	if cl.showLevel > TRACE { //仅显示showLevel以上的日志等级
 		return
 	}
-	info := fmt.Sprintf(format,a...)
+	info := fmt.Sprintf(format, a...)
+	cl.writeLog("Trace", &info)
+}
+
+func (cl ConsoleLogger) Debug(format string, a ...any) {
+	if cl.showLevel > DEBUG { //仅显示showLevel以上的日志等级
+		return
+	}
+	info := fmt.Sprintf(format, a...)
 	cl.writeLog("Debug", &info)
 }
 
 func (cl ConsoleLogger) Info(format string, a ...any) {
-	if cl.showLevel > Info {
+	if cl.showLevel > INFO {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
+	info := fmt.Sprintf(format, a...)
 	cl.writeLog("Info", &info)
 }
 
-func (cl ConsoleLogger) Warning(format string, a ...any) {
-	if cl.showLevel > Warning {
+func (cl ConsoleLogger) Warn(format string, a ...any) {
+	if cl.showLevel > WARN {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	cl.writeLog("Warning", &info)
+	info := fmt.Sprintf(format, a...)
+	cl.writeLog("Warn", &info)
 }
 
 func (cl ConsoleLogger) Error(format string, a ...any) {
-	if cl.showLevel > Error {
+	if cl.showLevel > ERROR {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
+	info := fmt.Sprintf(format, a...)
 	cl.writeLog("Error", &info)
 }
 
