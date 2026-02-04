@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -40,14 +41,19 @@ type Logger interface {
 	Close()
 }
 
+var wg sync.WaitGroup
+
 type FileLogger struct {
-	fileObj   *os.File    // 文件对象
-	showLevel logLevel    // 日志显示级别
-	timeLevel divideLevel // 时间划分级别
+	fileObj   *os.File     // 文件对象
+	showLevel logLevel     // 日志显示级别
+	timeLevel divideLevel  // 时间划分级别
+	ch        chan *string // 通道通信
+
 }
 
 type ConsoleLogger struct {
-	showLevel logLevel // 日志显示级别
+	showLevel logLevel     // 日志显示级别
+	ch        chan *string // 通道通信
 }
 
 func isDir(path string) bool {
@@ -74,78 +80,92 @@ func NewFileLogger(dirPath string, lv logLevel, dv divideLevel) *FileLogger {
 		panic(err.Error())
 	}
 
-	return &FileLogger{fp, lv, dv}
+	f := FileLogger{fp, lv, dv, make(chan *string, 16)}
+	go f.writeLog()
+	wg.Add(1)
+	return &f
 }
 
 func NewConsoleLogger(lv logLevel) ConsoleLogger {
-	return ConsoleLogger{lv}
+	c := ConsoleLogger{lv, make(chan *string, 16)}
+	go c.writeLog()
+	wg.Add(1)
+	return c
 }
 
-func (fl *FileLogger) writeLog(level string, info *string) {
-	// 获取文件各项信息
-	fileStat, err := fl.fileObj.Stat()
-	if err != nil {
-		fmt.Println(err)
-	}
-	fullName := fl.fileObj.Name() //绝对路径
-	fileName := fileStat.Name()   //文件名
-
-	// 判断是否过了时间周期
-	nt := time.Now().Format(string(fl.timeLevel))    //获取当前时间
-	ft, _ := strings.CutSuffix(fileName, fileSuffix) //获取日志创建时间
-	if nt != ft {                                    //过了时间周期，修改文件属性
-		dirPath, _ := strings.CutSuffix(fullName, fileName) //所在目录
-		fl.fileObj.Close()
-		fp, err := os.OpenFile(filepath.Join(dirPath, nt+fileSuffix), os.O_CREATE|os.O_APPEND, 0644)
+func (fl *FileLogger) writeLog() {
+	defer wg.Done()
+	for info := range fl.ch {
+		// 获取文件各项信息
+		fileStat, err := fl.fileObj.Stat()
 		if err != nil {
-			panic(err.Error())
+			fmt.Println(err)
 		}
-		fl.fileObj = fp
-	}
+		fullName := fl.fileObj.Name() //绝对路径
+		fileName := fileStat.Name()   //文件名
 
-	//写入文件
-	time := time.Now().Format("2006-01-02 15:04:05")
-	fl.fileObj.WriteString(fmt.Sprintf("[%s][%s]:\t%s", time, level, *info+"\n"))
+		// 判断是否过了时间周期
+		nt := time.Now().Format(string(fl.timeLevel))    //获取当前时间
+		ft, _ := strings.CutSuffix(fileName, fileSuffix) //获取日志创建时间
+		if nt != ft {                                    //过了时间周期,修改文件属性
+			dirPath, _ := strings.CutSuffix(fullName, fileName) //所在目录
+			fl.fileObj.Close()
+			fp, err := os.OpenFile(filepath.Join(dirPath, nt+fileSuffix), os.O_CREATE|os.O_APPEND, 0644)
+			if err != nil {
+				panic(err.Error())
+			}
+			fl.fileObj = fp
+		}
+
+		//写入文件
+		time := time.Now().Format("2006-01-02 15:04:05")
+		fl.fileObj.WriteString(fmt.Sprintf("[%s]%s", time, *info+"\n"))
+	}
 }
 
-func (cl ConsoleLogger) writeLog(level string, info *string) {
-	time := time.Now().Format("2006-01-02 15:04:05")
-	fmt.Printf("[%s][%s]:\t%s", time, level, *info+"\n")
+func (cl ConsoleLogger) writeLog() {
+	defer wg.Done()
+	for info := range cl.ch {
+		time := time.Now().Format("2006-01-02 15:04:05")
+		fmt.Printf("[%s]%s", time, *info+"\n")
+	}
 }
 
 func (fl *FileLogger) Debug(format string, a ...any) {
 	if fl.showLevel > Debug { //仅显示showLevel以上的日志等级
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	fl.writeLog("Debug", &info)
+	info := "[Debug]:\t" + fmt.Sprintf(format, a...)
+	fl.ch <- &info
 }
 
 func (fl *FileLogger) Info(format string, a ...any) {
 	if fl.showLevel > Info {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	fl.writeLog("Info", &info)
+	info := "[Info]:\t" + fmt.Sprintf(format, a...)
+	fl.ch <- &info
 }
 
 func (fl *FileLogger) Warning(format string, a ...any) {
 	if fl.showLevel > Warning {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	fl.writeLog("Warning", &info)
+	info := "[Warning]:\t" + fmt.Sprintf(format, a...)
+	fl.ch <- &info
 }
 
 func (fl *FileLogger) Error(format string, a ...any) {
 	if fl.showLevel > Error {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	fl.writeLog("Error", &info)
+	info := "[Error]:\t" + fmt.Sprintf(format, a...)
+	fl.ch <- &info
 }
 
 func (fl *FileLogger) Close() {
+	close(fl.ch)
+	wg.Wait()
 	fl.fileObj.Close()
 }
 
@@ -153,32 +173,35 @@ func (cl ConsoleLogger) Debug(format string, a ...any) {
 	if cl.showLevel > Debug { //仅显示showLevel以上的日志等级
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	cl.writeLog("Debug", &info)
+	info := "[Debug]:\t" + fmt.Sprintf(format, a...)
+	cl.ch <- &info
 }
 
 func (cl ConsoleLogger) Info(format string, a ...any) {
 	if cl.showLevel > Info {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	cl.writeLog("Info", &info)
+	info := "[Info]:\t" + fmt.Sprintf(format, a...)
+	cl.ch <- &info
 }
 
 func (cl ConsoleLogger) Warning(format string, a ...any) {
 	if cl.showLevel > Warning {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	cl.writeLog("Warning", &info)
+	info := "[Warning]:\t" + fmt.Sprintf(format, a...)
+	cl.ch <- &info
 }
 
 func (cl ConsoleLogger) Error(format string, a ...any) {
 	if cl.showLevel > Error {
 		return
 	}
-	info := fmt.Sprintf(format,a...)
-	cl.writeLog("Error", &info)
+	info := "[Error]:\t" + fmt.Sprintf(format, a...)
+	cl.ch <- &info
 }
 
-func (cl ConsoleLogger) Close() {} // nil
+func (cl ConsoleLogger) Close() {
+	close(cl.ch)
+	wg.Wait()
+}
